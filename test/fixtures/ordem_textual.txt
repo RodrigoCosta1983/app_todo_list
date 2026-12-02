@@ -1,0 +1,328 @@
+ITEM FICTICIO 001  (Código: F001 )
+Qtde.:1 UN: G Vl. Unit.:   2,69
+Vl. Total
+2,69
+ITEM FICTICIO 002  (Código: F002 )
+Qtde.:1 UN: G Vl. Unit.:   2,69
+Vl. Total
+2,69
+ITEM FICTICIO 003  (Código: F003 )
+Qtde.:1 UN: G Vl. Unit.:   2,69
+Vl. Total
+2,69
+ITEM FICTICIO 004  (Código: F004 )
+Qtde.:1 UN: G Vl. Unit.:   7,95
+Vl. Total
+7,95
+ITEM FICTICIO 005  (Código: F005 )
+Qtde.:1 UN: G Vl. Unit.:   3,79
+Vl. Total
+3,79
+ITEM FICTICIO 006  (Código: F006 )
+Qtde.:1 UN: G Vl. Unit.:   10,98
+Vl. Total
+10,98
+ITEM FICTICIO 007  (Código: F007 )
+Qtde.:1 UN: G Vl. Unit.:   3,75
+Vl. Total
+3,75
+ITEM FICTICIO 008  (Código: F008 )
+Qtde.:1 UN: G Vl. Unit.:   3,75
+Vl. Total
+3,75
+ITEM FICTICIO 009  (Código: F009 )
+Qtde.:1 UN: G Vl. Unit.:   3,59
+Vl. Total
+3,59
+ITEM FICTICIO 010  (Código: F010 )
+Qtde.:1 UN: G Vl. Unit.:   5,99
+Vl. Total
+5,99
+ITEM FICTICIO 011  (Código: F011 )
+Qtde.:1 UN: G Vl. Unit.:   5,65
+Vl. Total
+5,65
+ITEM FICTICIO 012  (Código: F012 )
+Qtde.:1 UN: G Vl. Unit.:   4,39
+Vl. Total
+4,39
+ITEM FICTICIO 013  (Código: F013 )
+Qtde.:1 UN: G Vl. Unit.:   3,29
+Vl. Total
+3,29
+ITEM FICTICIO 014  (Código: F014 )
+Qtde.:2 UN: G Vl. Unit.:   2,99
+Vl. Total
+5,98
+ITEM FICTICIO 015  (Código: F015 )
+Qtde.:1 UN: G Vl. Unit.:   4,95
+Vl. Total
+4,95
+ITEM FICTICIO 016  (Código: F016 )
+Qtde.:1 UN: G Vl. Unit.:   7,98
+Vl. Total
+7,98
+ITEM FICTICIO 017  (Código: F017 )
+Qtde.:1 UN: G Vl. Unit.:   1,4
+Vl. Total
+1,40
+ITEM FICTICIO 018  (Código: F018 )
+Qtde.:1 UN: G Vl. Unit.:   4,79
+Vl. Total
+4,79
+ITEM FICTICIO 019  (Código: F019 )
+Qtde.:1 UN: G Vl. Unit.:   4,79
+Vl. Total
+4,79
+ITEM FICTICIO 020  (Código: F020 )
+Qtde.:1 UN: G Vl. Unit.:   1,4
+Vl. Total
+1,40
+ITEM FICTICIO 021  (Código: F021 )
+Qtde.:1 UN: G Vl. Unit.:   5,69
+Vl. Total
+5,69
+ITEM FICTICIO 022  (Código: F022 )
+Qtde.:1 UN: G Vl. Unit.:   1,4
+Vl. Total
+1,40
+ITEM FICTICIO 023  (Código: F023 )
+Qtde.:1 UN: g Vl. Unit.:   11,99
+Vl. Total
+11,99
+ITEM FICTICIO 024  (Código: F024 )
+Qtde.:1 UN: G Vl. Unit.:   2,49
+Vl. Total
+2,49
+ITEM FICTICIO 025  (Código: F025 )
+Qtde.:1 UN: G Vl. Unit.:   8,56
+Vl. Total
+8,56
+ITEM FICTICIO 026  (Código: F026 )
+Qtde.:1 UN: G Vl. Unit.:   2,49
+Vl. Total
+2,49
+ITEM FICTICIO 027  (Código: F027 )
+Qtde.:1 UN: G Vl. Unit.:   3,75
+Vl. Total
+3,75
+ITEM FICTICIO 028  (Código: F028 )
+Qtde.:1 UN: G Vl. Unit.:   9,99
+Vl. Total
+9,99
+ITEM FICTICIO 029  (Código: F029 )
+Qtde.:1 UN: G Vl. Unit.:   3,69
+Vl. Total
+3,69
+ITEM FICTICIO 030  (Código: F030 )
+Qtde.:2 UN: G Vl. Unit.:   2,99
+Vl. Total
+5,98
+ITEM FICTICIO 031  (Código: F031 )
+Qtde.:1 UN: G Vl. Unit.:   3,75
+Vl. Total
+3,75
+ITEM FICTICIO 032  (Código: F032 )
+Qtde.:1 UN: G Vl. Unit.:   5,49
+Vl. Total
+5,49
+ITEM FICTICIO 033  (Código: F033 )
+Qtde.:1 UN: G Vl. Unit.:   6,98
+Vl. Total
+6,98
+ITEM FICTICIO 034  (Código: F034 )
+Qtde.:0,374 UN: KG Vl. Unit.:   27,81
+Vl. Total
+10,40
+ITEM FICTICIO 035  (Código: F035 )
+Qtde.:5 UN: L Vl. Unit.:   3,99
+Vl. Total
+19,95
+ITEM FICTICIO 036  (Código: F036 )
+Qtde.:1 UN: G Vl. Unit.:   8,89
+Vl. Total
+8,89
+ITEM FICTICIO 037  (Código: F037 )
+Qtde.:1 UN: G Vl. Unit.:   9,9
+Vl. Total
+9,90
+ITEM FICTICIO 038  (Código: F038 )
+Qtde.:1 UN: ML Vl. Unit.:   5,99
+Vl. Total
+5,99
+ITEM FICTICIO 039  (Código: F039 )
+Qtde.:2 UN: G Vl. Unit.:   4,47
+Vl. Total
+8,94
+ITEM FICTICIO 040  (Código: F040 )
+Qtde.:1 UN: G Vl. Unit.:   5,79
+Vl. Total
+5,79
+ITEM FICTICIO 041  (Código: F041 ) Vl. Total
+79
+603,66
+2,00
+601,66
+Valor pago R$:
+601,66
+0,00
+Qtde.:1 UN: KG Vl. Unit.:   6,79 6,79
+ITEM FICTICIO 042  (Código: F042 )
+Qtde.:2 UN: KG Vl. Unit.:   4,19
+Vl. Total
+8,38
+ITEM FICTICIO 043  (Código: F043 )
+Qtde.:1 UN: L Vl. Unit.:   11,9
+Vl. Total
+11,90
+ITEM FICTICIO 044  (Código: F044 )
+Qtde.:1 UN: G Vl. Unit.:   14,9
+Vl. Total
+14,90
+ITEM FICTICIO 045  (Código: F045 )
+Qtde.:4 UN: G Vl. Unit.:   2,99
+Vl. Total
+11,96
+ITEM FICTICIO 046  (Código: F046 )
+Qtde.:1 UN: G Vl. Unit.:   9,99
+Vl. Total
+9,99
+ITEM FICTICIO 047  (Código: F047 )
+Qtde.:1 UN: G Vl. Unit.:   11,9
+Vl. Total
+11,90
+ITEM FICTICIO 048  (Código: F048 )
+Qtde.:1 UN: G Vl. Unit.:   10,9
+Vl. Total
+10,90
+ITEM FICTICIO 049  (Código: F049 )
+Qtde.:1 UN: G Vl. Unit.:   3,39
+Vl. Total
+3,39
+ITEM FICTICIO 050  (Código: F050 )
+Qtde.:1 UN: CJ Vl. Unit.:   28,98
+Vl. Total
+28,98
+ITEM FICTICIO 051  (Código: F051 )
+Qtde.:1 UN: G Vl. Unit.:   12,8
+Vl. Total
+12,80
+ITEM FICTICIO 052  (Código: F052 )
+Qtde.:0,33 UN: KG Vl. Unit.:   22
+Vl. Total
+7,26
+ITEM FICTICIO 053  (Código: F053 )
+Qtde.:0,304 UN: KG Vl. Unit.:   42,99
+Vl. Total
+13,07
+ITEM FICTICIO 054  (Código: F054 )
+Qtde.:0,438 UN: KG Vl. Unit.:   27,99
+Vl. Total
+12,26
+ITEM FICTICIO 055  (Código: F055 )
+Qtde.:1 UN: G Vl. Unit.:   9,98
+Vl. Total
+9,98
+ITEM FICTICIO 056  (Código: F056 )
+Qtde.:1 UN: G Vl. Unit.:   14,98
+Vl. Total
+14,98
+ITEM FICTICIO 057  (Código: F057 )
+Qtde.:1 UN: KG Vl. Unit.:   15,9
+Vl. Total
+15,90
+ITEM FICTICIO 058  (Código: F058 )
+Qtde.:0,108 UN: KG Vl. Unit.:   60
+Vl. Total
+6,48
+ITEM FICTICIO 058  (Código: F058 )
+Qtde.:0,108 UN: KG Vl. Unit.:   60
+Vl. Total
+6,48
+ITEM FICTICIO 059  (Código: F059 )
+Qtde.:0,214 UN: KG Vl. Unit.:   47,99
+Vl. Total
+10,27
+ITEM FICTICIO 060  (Código: F060 )
+Qtde.:1,05 UN: KG Vl. Unit.:   8,99
+Vl. Total
+9,44
+ITEM FICTICIO 061  (Código: F061 )
+Qtde.:1 UN: ML Vl. Unit.:   3,99
+Vl. Total
+3,99
+ITEM FICTICIO 062  (Código: F062 )
+Qtde.:1 UN: PA Vl. Unit.:   9,96
+Vl. Total
+9,96
+ITEM FICTICIO 063  (Código: F063 )
+Qtde.:1 UN: CJ Vl. Unit.:   6,99
+Vl. Total
+6,99
+ITEM FICTICIO 064  (Código: F064 )
+Qtde.:1 UN: UN Vl. Unit.:   4,1
+Vl. Total
+4,10
+ITEM FICTICIO 065  (Código: F065 )
+Qtde.:1 UN: un Vl. Unit.:   1,39
+Vl. Total
+1,39
+ITEM FICTICIO 066  (Código: F066 )
+Qtde.:1 UN: G Vl. Unit.:   18,5
+Vl. Total
+18,50
+ITEM FICTICIO 067  (Código: F067 )
+Qtde.:1 UN: pa Vl. Unit.:   3,99
+Vl. Total
+3,99
+ITEM FICTICIO 068  (Código: F068 )
+Qtde.:1 UN: CJ Vl. Unit.:   8,79
+Vl. Total
+8,79
+ITEM FICTICIO 069  (Código: F069 )
+Qtde.:1 UN: ML Vl. Unit.:   7,9
+Vl. Total
+7,90
+ITEM FICTICIO 070  (Código: F070 )
+Qtde.:1 UN: G Vl. Unit.:   1,98
+Vl. Total
+1,98
+ITEM FICTICIO 071  (Código: F071 )
+Qtde.:1 UN: G Vl. Unit.:   11,99
+Vl. Total
+11,99
+ITEM FICTICIO 072  (Código: F072 )
+Qtde.:2 UN: G Vl. Unit.:   1,98
+Vl. Total
+3,96
+ITEM FICTICIO 073  (Código: F073 )
+Qtde.:1 UN: G Vl. Unit.:   1,98
+Vl. Total
+1,98
+ITEM FICTICIO 074  (Código: F074 )
+Qtde.:1 UN: ML Vl. Unit.:   13,98
+Vl. Total
+13,98
+ITEM FICTICIO 075  (Código: F075 )
+Qtde.:1 UN: G Vl. Unit.:   11,63
+Vl. Total
+11,63
+ITEM FICTICIO 076  (Código: F076 )
+Qtde.:2 UN: ML Vl. Unit.:   1,98
+Vl. Total
+3,96
+ITEM FICTICIO 077  (Código: F077 )
+Qtde.:1 UN: ML Vl. Unit.:   1,98
+Vl. Total
+1,98
+ITEM FICTICIO 078  (Código: F078 )
+Qtde.:1 UN: ML Vl. Unit.:   13,98
+Vl. Total
+13,98
+Qtd. total de itens:
+Valor total R$:
+Descontos R$:
+Valor a pagar R$:
+Forma de pagamento:
+PAGAMENTO FICTICIO
+Troco

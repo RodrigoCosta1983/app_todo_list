@@ -32,13 +32,13 @@ if (flutterVersionName == null) {
 
 android {
     namespace = "com.rodrigocostadev.todo_list"
-    compileSdk = 35
+    compileSdk = 36
     ndkVersion = flutter.ndkVersion
 
     defaultConfig {
         applicationId = "com.rodrigocostadev.todo_list"
-        minSdk = 21
-        targetSdk = 35
+        minSdkVersion = flutter.minSdkVersion
+        targetSdk = 36
         versionCode flutterVersionCode.toInteger()
         versionName flutterVersionName
     }

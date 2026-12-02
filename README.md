@@ -1,162 +1,82 @@
-# 🛒 Lista de Compras Inteligente
+# Lista de Compras Inteligente / Smart Shopping List
 
-![Flutter](https://img.shields.io/badge/Flutter-02569B?style=for-the-badge&logo=flutter&logoColor=white)
-![Dart](https://img.shields.io/badge/Dart-0175C2?style=for-the-badge&logo=dart&logoColor=white)
+![Flutter](https://img.shields.io/badge/Flutter-02569B?logo=flutter&logoColor=white) ![Dart](https://img.shields.io/badge/Dart-0175C2?logo=dart&logoColor=white)
 
-**Versão Final do meu primeiro aplicativo de lista de compras, agora com funcionalidades avançadas, uma interface refinada e uma arquitetura robusta.**
+Aplicativo Flutter para planejar compras, controlar gastos e conferir documentos fiscais. A evolução atual prioriza armazenamento local, preservação dos dados e comparação de compras com transparência.
 
----
+> **Marco de desenvolvimento — F2 concluída em 02/12/2026.** A leitura fiscal está homologada em HML Android. Este marco não é uma nova versão publicada na loja de aplicativos.
 
-*(GIF rápido a demonstrar a aplicação em ação aqui!)*
+## Funcionalidades
 
-<img src="https://github.com/user-attachments/assets/f5fea7fe-dd89-48fa-9263-276558c9b85e" alt="lista de produtos" width="300"/>
+- Criar, editar, marcar, pesquisar, salvar e reabrir listas de compras.
+- Acompanhar o total planejado por preço e quantidade.
+- Exportar/importar listas `.lsc` e exportar relatórios CSV e PDF.
+- Salvar alterações localmente, com proteção contra colisões e operações concorrentes.
+- Ler QR Code de NFC-e do Rio de Janeiro e abrir, mediante ação do usuário, a consulta oficial no navegador.
+- Importar PDF fiscal local, extrair itens, unidades, quantidades e preços, e apresentar a conferência dos totais e descontos.
+- Importar PDF fiscal já salvo sem internet, sem IA e sem serviço de extração remoto.
 
-****************************************************************************** <img src="https://github.com/user-attachments/assets/7340d7fe-7697-4429-808b-4bbf22dc756c" alt="lista de produtos" width="300"/>
-<img src="https://github.com/user-attachments/assets/ac0aed60-3216-4abb-a540-fe3590686e2c" alt="lista de produtos" width="300"/>
+## Conferência fiscal: fluxo homologado
 
----
+`Leitura fiscal → QR Code → consulta oficial → imprimir/salvar como PDF → importar PDF → prévia fiscal`
 
-## ✨ Sobre o Projeto
+Também é possível importar um PDF local diretamente. A consulta externa requer internet. A prévia fiscal não altera as listas existentes, não autentica a nota, não automatiza a consulta e não contorna CAPTCHA. A compatibilidade foi demonstrada em três representações de uma NFC-e do RJ (referência, impressão iPhone e impressão Android); outros layouts podem ser rejeitados. A comparação semântica com a lista planejada ainda não foi implementada.
 
-Este projeto nasceu da necessidade de substituir as velhas listas de papel por uma solução digital, simples e eficiente. O objetivo é facilitar a organização das compras, otimizar o tempo no supermercado e ajudar no controlo dos gastos, evitando esquecimentos e compras por impulso.
+## Arquitetura e ambiente
 
-## 📌 Funcionalidades Principais
+| Área | Tecnologia / implementação |
+|---|---|
+| Interface | Flutter / Dart, `TodoListPage` |
+| Persistência | `ShoppingListService`, SharedPreferences, JSON |
+| Exportação | `pdf`, `csv`, compartilhamento `.lsc` |
+| QR e consulta | `mobile_scanner` 7.5.0, `url_launcher` |
+| Entrada fiscal | `file_picker`, `read_pdf_text` 0.3.1 (PDFBox Android) |
+| Núcleo fiscal | `lib/fiscal/`, validação estrutural e financeira local |
 
-O que começou como um app simples evoluiu para uma ferramenta completa de gestão de compras:
+Ambiente homologado: Flutter 3.47.5, Dart 3.13.4, Java 21, Gradle 8.14.7, AGP 8.11.1, Kotlin 2.2.21; Android minSdk 24, compileSdk/targetSdk 36. A versão de referência do projeto é 1.2.7+15; o build 18 é exclusivamente HML isolado. Não se presume homologação nativa iOS; PDFs originados no iPhone foram importados no Android.
 
-✅ **Listas Dinâmicas:** Adicione, remova, edite e marque itens como comprados com facilidade. A lista é ordenada automaticamente para que os itens mais recentes apareçam no topo.
+## Desenvolvimento
 
-✅ **Gestão de Múltiplas Listas:** Crie, salve, carregue e apague listas ilimitadas. Ideal para organizar as compras de diferentes supermercados, eventos ou meses.
+```sh
+git clone https://github.com/RodrigoCosta1983/app_todo_list.git
+cd app_todo_list
+git switch feature/conferencia-inteligente-compras
+flutter pub get --enforce-lockfile
+flutter analyze
+```
 
-✅ **Controlo Financeiro em Tempo Real:** Insira o preço e a quantidade de cada item e veja o **valor total da sua compra a ser atualizado instantaneamente** no rodapé da tela.
+Antes de executar ou instalar, confira a identidade do ambiente e utilize apenas dispositivo de teste e dados fictícios. Não substitua o aplicativo oficial por build debug. Testes fiscais direcionados, após a instalação das dependências:
 
-✅ **Partilha Offline Inteligente (Extensão .lsc):** Exporte a sua lista num formato personalizado (`.lsc`) e envie via WhatsApp. Quem receber, só precisa clicar no ficheiro para o app abrir automaticamente e importar todos os produtos!
+```sh
+flutter test test/f2_pdf_parser_v17_test.dart test/f2_pdf_parser_v18_test.dart
+```
 
-✅ **Exportação Flexível:** Exporte relatórios em **PDF** (múltiplas páginas) para imprimir ou em **CSV** para analisar os seus gastos em folhas de cálculo como o Excel.
+## Estado do projeto
 
-✅ **Salvamento Automático (Auto-Save):** Nunca perca as suas listas! O aplicativo deteta quando vai para segundo plano e guarda automaticamente qualquer alteração pendente.
+| Fase | Situação no marco F2 |
+|---|---|
+| F0 — Auditoria inicial | Concluída |
+| F1 — Segurança e preservação dos dados | Concluída |
+| F2 — Leitura fiscal e importação | Concluída |
+| F3 — Avaliação de inteligência artificial | Não iniciada |
+| F4 — Motor de comparação | Pendente |
+| F5 — Interface de conferência | Pendente |
+| F6 — Histórico e aprendizado | Pendente |
+| F7 — Homologação final e publicação | Pendente |
 
-✅ **Busca Instantânea:** Encontre qualquer produto em listas longas com o filtro de pesquisa em tempo real.
+113 casos aprovados acumulados: 40 F1 + 43 provas F2 + 15 V17 + 15 novos V18. Os 15 testes V17 foram repetidos com sucesso na V18 (30/30); os 83 anteriores não foram reexecutados nessa candidata. Não se trata de uma suíte integral executada em uma única versão.
 
-✅ **Persistência Local:** Todas as suas listas e produtos ficam guardados de forma segura no seu dispositivo, graças ao `SharedPreferences`.
+## Documentação
 
-## 🚀 Tecnologias e Arquitetura
+- [Índice técnico](docs/README.md)
+- [Estado atual e próxima etapa](docs/codex/CURRENT_WORK.md)
+- [F2 — Leitura fiscal, testes e homologação](docs/fiscal/F2_LEITURA_FISCAL_E_HOMOLOGACAO.md)
+- [Persistência e preservação](docs/arquitetura/PERSISTENCIA_E_PRESERVACAO.md)
 
-A aplicação foi desenvolvida com foco numa base de código limpa e escalável:
+## English summary
 
-- **Linguagem:** Dart
-- **Framework:** Flutter, para uma interface bonita e responsiva em Android e iOS.
-- **Arquitetura:** `StatefulWidget` com separação de responsabilidades. A UI é gerida pela própria página, enquanto a lógica de persistência é delegada a uma **Camada de Serviço (`ShoppingListService`)**.
-- **Integração Nativa Android:** Uso de `Intent Filters` no `AndroidManifest.xml` para associar ficheiros `.lsc` diretamente à aplicação.
-- **Armazenamento:** `shared_preferences` para armazenamento local JSON.
-- **Geração de Relatórios:** Pacotes `pdf` e `csv` para exportação de dados.
-- **Ferramentas Adicionais:** `receive_sharing_intent`, `share_plus`, `path_provider`, `package_info_plus`, `url_launcher`.
-
-## 🔥 Desafios e Evolução do Projeto
-
-A construção deste app foi uma jornada de grande aprendizado, que foi muito além do básico:
-
-- **Associação de Ficheiros e Intents Nativo:** Criar uma extensão própria (`.lsc`) exigiu a manipulação profunda de Intent Filters do Android e gestão de ficheiros em cache do WhatsApp para garantir a abertura perfeita do app.
-- **Refatoração de Arquitetura:** O projeto evoluiu para uma arquitetura com uma camada de serviço, isolando a lógica de negócio da interface UI.
-- **Resolução de Conflitos do Gradle (Android):** Enfrentámos e resolvemos incompatibilidades complexas de versões do `JVM Target` (Java 1.8 vs Java 17) entre pacotes modernos e antigos no ambiente de compilação do Android (`build.gradle`), forçando o alinhamento de dependências via `projectsEvaluated`.
-
-## 📲 Como Executar o Projeto
-
-1.  Clone o repositório: `git clone https://github.com/SEU_USER/SEU_REPO.git`
-2.  Instale as dependências: `flutter pub get`
-3.  Execute a aplicação: `flutter run`
-
-## 🎯 Próximos Passos
-
-O futuro da aplicação inclui:
-- [ ] Implementação de categorias de compras (mercearia, limpeza, etc.).
-- [ ] Sincronização de listas com a nuvem (Firebase Firestore).
-- [ ] Suporte para múltiplos utilizadores e partilha de listas em tempo real via Cloud.
-
----
-
-**Desenvolvido com ❤️ por Rodrigo Costa** 💻🚀
-
-[GitHub](https://github.com/RodrigoCosta1983) | [LinkedIn](https://www.linkedin.com/in/dev-rodrigo-costa/)  | [Site](https://rodrigocosta1983.github.io/rodrigocosta-dev.com/)
-
-
-========================================================================================================================================================================================
-
-
-# 🛒 Smart Shopping List
-
-![Flutter](https://img.shields.io/badge/Flutter-02569B?style=for-the-badge&logo=flutter&logoColor=white)
-![Dart](https://img.shields.io/badge/Dart-0175C2?style=for-the-badge&logo=dart&logoColor=white)
-
-**The final version of my first shopping list app, now featuring advanced functionalities, seamless offline sharing, a refined UI, and a robust architecture.**
+Smart Shopping List is a local-first Flutter app for planning purchases, tracking expenses and importing Brazilian consumer-invoice PDFs. The F2 development milestone has been validated in Android HML, including QR scanning, explicit opening of the official RJ tax portal, three PDF representations and offline PDF import. Semantic matching and AI-assisted comparison are planned, not implemented. No production release is implied by this milestone.
 
 ---
 
-*(Suggestion: Record a quick GIF demonstrating the app in action and place it here! Tools like ScreenToGif on Windows or GIPHY Capture on Mac are great for this.)*
-
-![App Demo](URL_FOR_YOUR_GIF_HERE.gif)
-
----
-
-## ✨ About the Project
-
-This project was born from the need to replace old paper lists with a simple and efficient digital solution. The goal is to make shopping easier to organize, optimize time at the supermarket, and help control spending by preventing forgotten items and impulse buys.
-
-## 📌 Key Features
-
-What began as a simple app has evolved into a complete shopping management tool:
-
-✅ **Dynamic Lists:** Easily add, remove, edit, and check off items. The list is automatically sorted to show the most recent items at the top.
-
-✅ **Multi-List Management:** Create, save, load, and delete unlimited lists. Ideal for organizing shopping for different stores, events, or months.
-
-✅ **Real-Time Cost Tracking:** Input the price and quantity for each item and watch the **total cost of your purchase update instantly** at the bottom of the screen.
-
-✅ **Smart Offline Sharing (.lsc Extension):** Export your list into a custom `.lsc` file and share it via WhatsApp. The receiver simply taps the file, and the app automatically opens and imports all products!
-
-✅ **Flexible Exporting:** Export multi-page reports to **PDF** for printing or **CSV** to analyze your spending in spreadsheets like Excel.
-
-✅ **Auto-Save Functionality:** Never lose your data! The app detects when it goes to the background and automatically saves any pending changes.
-
-✅ **Instant Search:** Find any product in long lists with the real-time search filter.
-
-✅ **Local Persistence:** All your lists and products are securely saved on your device, thanks to `SharedPreferences`.
-
-## 🚀 Technologies & Architecture
-
-The application was developed with a focus on a clean and scalable codebase:
-
-- **Language:** Dart
-- **Framework:** Flutter, for a beautiful and responsive UI on Android & iOS.
-- **Architecture:** `StatefulWidget` with separation of concerns. The UI is managed by the page itself, while all data persistence logic is delegated to a **Service Layer (`ShoppingListService`)**.
-- **Native Android Integration:** Used `Intent Filters` in `AndroidManifest.xml` to associate `.lsc` files directly with the app.
-- **Data Persistence:** `shared_preferences` for local JSON storage.
-- **Document Generation:** `pdf` and `csv` packages for the export functionalities.
-- **Additional Tools:** `receive_sharing_intent`, `share_plus`, `path_provider`, `package_info_plus`, `url_launcher`.
-
-## 🔥 Challenges & Project Evolution
-
-Building this app was a major learning journey that went far beyond the basics:
-
-- **Custom File Association & Native Intents:** Creating a proprietary extension (`.lsc`) required deep manipulation of Android Intent Filters and handling WhatsApp cached files to ensure flawless app launching.
-- **Architectural Refactoring:** The project evolved to an architecture with a service layer, isolating business logic from the UI.
-- **Resolving Gradle (Android) Conflicts:** We investigated and resolved complex `JVM Target` version mismatches (Java 1.8 vs Java 17) between modern and legacy packages in the Android build environment (`build.gradle`), forcing dependency alignment via `projectsEvaluated`.
-
-## 📲 How to Run the Project
-
-1.  Clone the repository: `git clone https://github.com/YOUR_USER/YOUR_REPO.git`
-2.  Install dependencies: `flutter pub get`
-3.  Run the application: `flutter run`
-
-## 🎯 Next Steps
-
-The future of the app includes:
-- [ ] Implement shopping categories (groceries, cleaning, etc.).
-- [ ] Cloud synchronization for lists (e.g., Firebase Firestore).
-- [ ] Multi-user support and real-time list sharing via Cloud.
-
----
-
-**Developed with ❤️ by Rodrigo Costa** 💻🚀
-
-[GitHub](https://github.com/RodrigoCosta1983) | [LinkedIn](https://www.linkedin.com/in/dev-rodrigo-costa/)  | [Site](https://rodrigocosta1983.github.io/rodrigocosta-dev.com/)
+Desenvolvido por Rodrigo Costa · [GitHub](https://github.com/RodrigoCosta1983) · [LinkedIn](https://www.linkedin.com/in/dev-rodrigo-costa/) · [Site](https://rodrigocosta1983.github.io/rodrigocosta-dev.com/)

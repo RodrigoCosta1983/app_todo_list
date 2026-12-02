@@ -1,5 +1,6 @@
 // lib/pages/todo_list_page.dart
 
+import 'dart:async';
 import 'dart:io';
 import 'package:csv/csv.dart';
 import 'package:flutter/material.dart';
@@ -12,6 +13,7 @@ import 'package:pdf/widgets.dart' as pw;
 import 'package:receive_sharing_intent/receive_sharing_intent.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:todo_list/models/product_model.dart';
+import 'package:todo_list/fiscal/fiscal_preview_page.dart';
 import 'package:todo_list/services/shopping_list_service.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'dart:convert';
@@ -76,6 +78,24 @@ class _TodoListPageState extends State<TodoListPage> with WidgetsBindingObserver
   /// Flag para rastrear se existem alterações não salvas na lista atual.
   bool _hasUnsavedChanges = false;
 
+  // P04: revisão da lista e coordenação das operações de persistência.
+  int _editRevision = 0;
+  bool _initialDataReady = false;
+  late final Future<void> _initialDataFuture;
+  Future<void>? _autoSaveFuture;
+  Future<void> _contextTail = Future<void>.value();
+  int _contextOperations = 0;
+  bool _deferredAutoSave = false;
+  // P06: evita duas confirmações simultâneas para o mesmo caminho recebido.
+  final Set<String> _pendingImportPaths = <String>{};
+
+  bool get _canEdit => _initialDataReady && _contextOperations == 0;
+
+  void _markChanged() {
+    _editRevision++;
+    _hasUnsavedChanges = true;
+  }
+
   // --- LIFECYCLE METHODS ---
 
   @override
@@ -85,7 +105,7 @@ class _TodoListPageState extends State<TodoListPage> with WidgetsBindingObserver
     // Adiciona um listener para o controlador de busca para filtrar a lista em tempo real.
     _searchController.addListener(_filterProducts);
     // Carrega todos os dados iniciais necessários para a página.
-    _loadInitialData();
+    _initialDataFuture = _loadInitialData();
 
     // 1. Escuta se o app já estava aberto e recebeu o arquivo .lsc
     ReceiveSharingIntent.instance.getMediaStream().listen((List<SharedMediaFile> value) {
@@ -120,39 +140,136 @@ class _TodoListPageState extends State<TodoListPage> with WidgetsBindingObserver
     if (state == AppLifecycleState.paused ||
         state == AppLifecycleState.inactive ||
         state == AppLifecycleState.detached) {
-      _performAutoSave();
+      unawaited(_performAutoSave());
     }
   }
 
-  void _performAutoSave() {
-    if (!_hasUnsavedChanges || _products.isEmpty) return;
+  Future<void> _performAutoSave() {
+    if (!_initialDataReady || _contextOperations != 0) {
+      _deferredAutoSave = true;
+      return Future<void>.value();
+    }
+    final running = _autoSaveFuture;
+    if (running != null) return running;
+    if (!_hasUnsavedChanges) return Future<void>.value();
 
-    // Se não tiver nome, cria um com o formato: Lista_15-10-2023_1430
-    final listName = _currentListName ??
-        'Lista_${DateFormat('dd-MM-yyyy_HHmm').format(DateTime.now())}';
+    late final Future<void> task;
+    task = _runAutoSave().whenComplete(() {
+      if (identical(_autoSaveFuture, task)) _autoSaveFuture = null;
+    });
+    _autoSaveFuture = task;
+    return task;
+  }
 
-    _listService.saveListWithName(listName, _products);
-    _listService.saveCurrentList(_products);
-
-    if (mounted) {
+  Future<void> _runAutoSave() async {
+    // P03: uma lista nomeada esvaziada intencionalmente continua nomeada.
+    // Uma lista vazia sem nome nao cria outra lista automaticamente.
+    while (mounted && _hasUnsavedChanges) {
+      final revision = _editRevision;
+      final snapshot = List<Product>.of(_products);
+      var listName = _currentListName;
+      try {
+        if (listName != null) {
+          await _listService.saveNamedAndCurrent(listName, snapshot);
+        } else if (snapshot.isEmpty) {
+          await _listService.saveCurrentList(snapshot);
+        } else {
+          listName = await _listService.saveWithAutomaticName(
+            'Lista_${DateFormat('dd-MM-yyyy_HHmm').format(DateTime.now())}', snapshot,
+          );
+        }
+      } catch (_) {
+        if (mounted) _showPersistenceError();
+        return; // Sem repetição automática de uma gravação que falhou.
+      }
+      if (!mounted) return;
       setState(() {
         _currentListName = listName;
-        _hasUnsavedChanges = false;
+        // Uma edição feita durante a escrita continua pendente.
+        if (_editRevision == revision) _hasUnsavedChanges = false;
       });
-      _loadSavedListNames();
+      await _refreshSavedListNames();
+      // Se houve outra edição, a próxima volta grava o snapshot mais recente.
+      // A fila do serviço impede que uma gravação anterior o sobrescreva.
     }
+  }
+
+  void _showPersistenceError() {
+    if (!mounted) return;
+    _showSnackBar(
+      'Não foi possível concluir a gravação. Pode haver gravação parcial.',
+      isError: true,
+    );
+  }
+
+  Future<void> _refreshSavedListNames() async {
+    try {
+      await _loadSavedListNames();
+    } catch (_) {
+      if (mounted) {
+        _showSnackBar('Não foi possível atualizar os nomes das listas.', isError: true);
+      }
+    }
+  }
+
+  // Trocas de contexto não começam enquanto houver autosave em curso.
+  // A UI não admite edições durante a transição; importações recebidas
+  // nesse intervalo entram na fila, sem iniciar uma gravação concorrente.
+  Future<void> _runContextOperation(Future<void> Function() action) {
+    if (!mounted) return Future<void>.value();
+    setState(() {
+      _contextOperations++;
+    });
+    FocusManager.instance.primaryFocus?.unfocus();
+
+    final task = _contextTail.then((_) async {
+      try {
+        await _initialDataFuture;
+        if (!mounted || !_initialDataReady) return;
+        final running = _autoSaveFuture;
+        if (running != null) await running;
+        if (mounted) await action();
+      } catch (_) {
+        _showPersistenceError();
+      }
+    }).whenComplete(() {
+      _contextOperations--;
+      if (!mounted) return;
+      setState(() {});
+      if (_contextOperations == 0 && _deferredAutoSave) {
+        _deferredAutoSave = false;
+        unawaited(_performAutoSave());
+      }
+    });
+    _contextTail = task;
+    return task;
   }
 
   // --- CORE DATA LOGIC ---
 
 
   /// Verifica se há alterações não salvas antes de executar uma ação.
-  /// Se houver, mostra um diálogo de confirmação.
-  Future<void> _confirmAndExecute(VoidCallback onExecute) async {
-    if (!_hasUnsavedChanges) {
-      onExecute();
-      return;
-    }
+  Future<void> _confirmAndExecute(
+    Future<void> Function() onExecute, {
+    bool suppressDeferredOnPending = false,
+  }) =>
+      _runContextOperation(() async {
+        try {
+          if (await _confirmPendingChanges() && mounted) await onExecute();
+        } finally {
+          // P01: cancelar ou falhar na criação não deve salvar implicitamente
+          // a lista anterior que continua pendente, por evento diferido.
+          if (suppressDeferredOnPending && mounted && _hasUnsavedChanges) {
+            _deferredAutoSave = false;
+          }
+        }
+      });
+
+  // P06: a importação já ocupa a fila de contexto quando chama este método.
+  // Não enfileirar outra operação aqui: isso aguardaria a própria fila.
+  Future<bool> _confirmPendingChanges() async {
+    if (!mounted) return false;
+    if (!_hasUnsavedChanges) return true;
 
     final String? action = await showDialog<String>(
       context: context,
@@ -181,61 +298,91 @@ class _TodoListPageState extends State<TodoListPage> with WidgetsBindingObserver
       ),
     );
 
-    // O usuário escolheu "Sair sem salvar"
-    if (action == 'discard') {
-      onExecute();
+    if (!mounted) return false;
+    // O descarte só autoriza prosseguir; não limpa a pendência antecipadamente.
+    if (action == 'discard') return true;
+    if (action != 'save') return false;
+
+    // Uma exceção sai pelo tratamento de _runContextOperation, antes da troca.
+    var listName = _currentListName;
+    if (listName == null) {
+      listName = await _listService.saveWithAutomaticName(
+        'Lista_${DateFormat('dd-MM-yyyy_HHmm').format(DateTime.now())}', _products,
+      );
+    } else {
+      await _listService.saveNamedAndCurrent(listName, _products);
     }
-    // O usuário escolheu "Salvar"
-    else if (action == 'save') {
-      final listName = _currentListName ??
-          'Lista_${DateFormat('dd-MM-yyyy_HHmm').format(DateTime.now())}';
-
-      await _listService.saveListWithName(listName, _products);
-
-      setState(() {
-        _currentListName = listName;
-        _hasUnsavedChanges = false;
-      });
-
-      await _loadSavedListNames();
-      onExecute(); // Executa a ação original (ex: abrir outra lista)
-    }
-    // Se for 'cancel' ou nulo, não fazemos nada.
+    if (!mounted) return false;
+    setState(() {
+      _currentListName = listName;
+      _hasUnsavedChanges = false;
+    });
+    await _refreshSavedListNames();
+    return mounted;
   }
 
   /// Carrega todos os dados necessários ao iniciar a página.
   Future<void> _loadInitialData() async {
-    final packageInfo = await PackageInfo.fromPlatform();
-    _appVersion = packageInfo.version;
-    _appBuildNumber = packageInfo.buildNumber;
+    try {
+      final packageInfo = await PackageInfo.fromPlatform();
+      if (!mounted) return;
+      _appVersion = packageInfo.version;
+      _appBuildNumber = packageInfo.buildNumber;
 
-    await _loadCurrentList();
-    await _loadSavedListNames();
-
-    // Garante que o estado seja atualizado após carregar os dados assíncronos.
-    if (mounted) {
-      setState(() {});
+      await _loadCurrentList();
+      if (!mounted) return;
+      await _loadSavedListNames();
+      if (!mounted) return;
+      setState(() => _initialDataReady = true);
+      if (_contextOperations == 0 && _deferredAutoSave) {
+        _deferredAutoSave = false;
+        unawaited(_performAutoSave());
+      }
+    } catch (_) {
+      if (mounted) {
+        _showSnackBar('Não foi possível carregar as listas. Reabra o aplicativo.', isError: true);
+      }
     }
   }
 
   /// Carrega a lista de produtos ativa a partir do serviço de persistência.
   Future<void> _loadCurrentList() async {
-    _products = await _listService.loadCurrentList();
+    final products = await _listService.loadCurrentList();
+    if (!mounted) return;
+    _products = products;
     _sortProducts(); // Ordena a lista
     _filterProducts(); // Aplica o filtro (inicialmente vazio)
   }
 
   /// Carrega os nomes de todas as listas salvas para exibir no Drawer.
   Future<void> _loadSavedListNames() async {
-    _savedListNames = await _listService.getSavedListNames();
+    final names = await _listService.getSavedListNames();
     if (mounted) {
-      setState(() {});
+      setState(() => _savedListNames = names);
     }
   }
 
   /// Salva a lista de produtos atual na persistência.
   Future<void> _saveCurrentList() async {
-    await _listService.saveCurrentList(_products);
+    if (!_canEdit) return;
+    await _persistCurrentSnapshot();
+  }
+
+  Future<bool> _persistCurrentSnapshot() async {
+    final revision = _editRevision;
+    final snapshot = List<Product>.of(_products);
+    try {
+      await _listService.saveCurrentList(snapshot);
+      return true;
+    } catch (_) {
+      if (mounted) {
+        if (_editRevision == revision) {
+          setState(() => _hasUnsavedChanges = true);
+        }
+        _showPersistenceError();
+      }
+      return false;
+    }
   }
 
   /// Ordena a lista de produtos, colocando os mais recentes no topo.
@@ -247,6 +394,7 @@ class _TodoListPageState extends State<TodoListPage> with WidgetsBindingObserver
 
   /// Adiciona um novo produto à lista.
   void _addProduct() {
+    if (!_canEdit) return;
     final text = _productNameController.text.trim();
     if (text.isEmpty) return; // Não adiciona produtos sem nome
 
@@ -254,7 +402,7 @@ class _TodoListPageState extends State<TodoListPage> with WidgetsBindingObserver
     setState(() {
       _products.add(newProduct);
       _sortProducts(); // Reordena a lista com o novo produto no topo
-      _hasUnsavedChanges = true;
+      _markChanged();
     });
 
     _productNameController.clear();
@@ -265,11 +413,12 @@ class _TodoListPageState extends State<TodoListPage> with WidgetsBindingObserver
 
   /// Atualiza um produto existente na lista (ex: marcar como completo, alterar quantidade/valor).
   void _updateProduct(Product updatedProduct) {
+    if (!_canEdit) return;
     final index = _products.indexWhere((p) => p.id == updatedProduct.id);
     if (index != -1) {
       setState(() {
         _products[index] = updatedProduct;
-        _hasUnsavedChanges = true;
+        _markChanged();
       });
       _filterProducts();
       _saveCurrentList();
@@ -278,6 +427,7 @@ class _TodoListPageState extends State<TodoListPage> with WidgetsBindingObserver
 
   /// Remove um produto da lista e armazena-o temporariamente para a função "Desfazer".
   void _removeProduct(Product productToRemove) {
+    if (!_canEdit) return;
     _lastRemovedProduct = productToRemove;
     _lastRemovedProductIndex =
         _products.indexWhere((p) => p.id == productToRemove.id);
@@ -285,7 +435,7 @@ class _TodoListPageState extends State<TodoListPage> with WidgetsBindingObserver
     if (_lastRemovedProductIndex != -1) {
       setState(() {
         _products.removeAt(_lastRemovedProductIndex!);
-        _hasUnsavedChanges = true;
+        _markChanged();
       });
       _filterProducts();
       _saveCurrentList();
@@ -298,9 +448,11 @@ class _TodoListPageState extends State<TodoListPage> with WidgetsBindingObserver
 
   /// Reinsere o último produto removido na sua posição original.
   void _undoRemove() {
+    if (!_canEdit) return;
     if (_lastRemovedProduct != null && _lastRemovedProductIndex != null) {
       setState(() {
         _products.insert(_lastRemovedProductIndex!, _lastRemovedProduct!);
+        _markChanged();
       });
       _filterProducts();
       _saveCurrentList();
@@ -312,13 +464,20 @@ class _TodoListPageState extends State<TodoListPage> with WidgetsBindingObserver
 
   /// Limpa todos os produtos da lista atual.
   void _clearAllProducts() {
+    if (!_canEdit) return;
+    unawaited(_runContextOperation(() async {
+      _clearCurrentContext();
+      await _persistCurrentSnapshot();
+    }));
+  }
+
+  void _clearCurrentContext() {
     setState(() {
       _products.clear();
       _currentListName = null; // A lista não tem mais um nome associado
-      _hasUnsavedChanges = true;
+      _markChanged();
     });
     _filterProducts();
-    _saveCurrentList();
   }
 
   // --- UI HELPER METHODS ---
@@ -367,16 +526,16 @@ class _TodoListPageState extends State<TodoListPage> with WidgetsBindingObserver
     );
   }
 
-  /// Exibe um diálogo para o utilizador dar um nome e salvar a lista atual.
-  void _showSaveDialog() {
-    final nameController = TextEditingController();
-    showDialog(
+  /// Solicita um nome. A persistência só começa após a confirmação do diálogo.
+  Future<String?> _askListName(String title, String hint, String action) {
+    String name = '';
+    return showDialog<String>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('Salvar Lista Atual'),
+        title: Text(title),
         content: TextField(
-          controller: nameController,
-          decoration: const InputDecoration(hintText: 'Nome da lista'),
+          onChanged: (value) => name = value,
+          decoration: InputDecoration(hintText: hint),
           autofocus: true,
         ),
         actions: [
@@ -385,68 +544,94 @@ class _TodoListPageState extends State<TodoListPage> with WidgetsBindingObserver
             child: const Text('Cancelar'),
           ),
           ElevatedButton(
-            onPressed: () async {
-              final listName = nameController.text.trim();
-              if (listName.isNotEmpty) {
-                await _listService.saveListWithName(listName, _products);
-                // Previne erros se o widget for removido da árvore durante o await.
-                if (!mounted) return;
-                setState(() {
-                  _currentListName = listName;
-                  _hasUnsavedChanges = false;
-                });
-                await _loadSavedListNames();
-                if (!mounted) return;
-                Navigator.of(dialogContext).pop();
-                _showSnackBar('Lista "$listName" salva com sucesso!');
-              }
+            onPressed: () {
+              final trimmed = name.trim();
+              if (trimmed.isNotEmpty) Navigator.of(dialogContext).pop(trimmed);
             },
-            child: const Text('Salvar'),
+            child: Text(action),
           ),
         ],
       ),
     );
   }
 
-  /// Exibe um diálogo para criar uma nova lista vazia.
-  void _showCreateEmptyListDialog() {
-    final nameController = TextEditingController();
-    showDialog(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Criar Nova Lista'),
-        content: TextField(
-          controller: nameController,
-          decoration: const InputDecoration(hintText: 'Nome da nova lista'),
-          autofocus: true,
+  // P05: só salvar a própria lista dispensa confirmação de substituição.
+  // Criar e importar são novos conteúdos, mesmo se o nome for o atual.
+  Future<ListNameCheck?> _askListDestination(
+    String title, String hint, String action, {bool allowCurrent = false}
+  ) async {
+    while (mounted) {
+      final name = await _askListName(title, hint, action);
+      if (!mounted || name == null) return null;
+      final destination = await _listService.inspectListName(name);
+      if (!mounted) return null;
+      if (!destination.exists || (allowCurrent && name == _currentListName)) {
+        return destination;
+      }
+      final decision = await showDialog<String>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: const Text('Nome de lista já utilizado'),
+          content: Text('Já existe uma lista ou registro com o nome "$name". Substituir pode apagar seu conteúdo anterior.'),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop('cancel'),
+              child: const Text('Cancelar'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop('rename'),
+              child: const Text('Escolher outro nome'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop('replace'),
+              style: TextButton.styleFrom(foregroundColor: Colors.red),
+              child: const Text('Substituir'),
+            ),
+          ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(),
-            child: const Text('Cancelar'),
-          ),
-          ElevatedButton(
-            onPressed: () async {
-              final newName = nameController.text.trim();
-              if (newName.isNotEmpty) {
-                setState(() {
-                  _products.clear();
-                  _currentListName = newName;
-                  _hasUnsavedChanges = false;
-                });
-                _filterProducts();
-                await _listService.saveListWithName(newName, _products);
-                await _loadSavedListNames();
-                if (!mounted) return;
-                Navigator.of(dialogContext).pop(); // Fecha o diálogo
-               // Navigator.of(context).pop(); // Fecha o Drawer
-              }
-            },
-            child: const Text('Criar'),
-          ),
-        ],
-      ),
+      );
+      if (!mounted) return null;
+      if (decision == 'replace') return destination;
+      if (decision != 'rename') return null;
+    }
+    return null;
+  }
+
+  /// Exibe um diálogo para salvar a lista atual.
+  Future<void> _showSaveDialog() => _runContextOperation(() async {
+    final destination = await _askListDestination(
+      'Salvar Lista Atual', 'Nome da lista', 'Salvar', allowCurrent: true,
     );
+    if (!mounted || destination == null) return;
+    final listName = destination.name;
+    await _listService.saveNamedAndCurrent(listName, _products, destination: destination);
+    if (!mounted) return;
+    setState(() {
+      _currentListName = listName;
+      _hasUnsavedChanges = false;
+    });
+    await _refreshSavedListNames();
+    if (mounted) _showSnackBar('Lista "$listName" salva com sucesso!');
+  });
+
+  /// Executada dentro de _confirmAndExecute.
+  Future<void> _showCreateEmptyListDialog() async {
+    final destination = await _askListDestination('Criar Nova Lista', 'Nome da nova lista', 'Criar');
+    if (!mounted || destination == null) return;
+    final newName = destination.name;
+    // P01: o mesmo snapshot vazio é gravado na lista nomeada e na ativa,
+    // na fila do serviço, antes de confirmar a troca de contexto.
+    final newProducts = <Product>[];
+    await _listService.saveNamedAndCurrent(newName, newProducts, destination: destination);
+    if (!mounted) return;
+    setState(() {
+      _products = newProducts;
+      _currentListName = newName;
+      _editRevision++;
+      _hasUnsavedChanges = false;
+    });
+    _filterProducts();
+    await _refreshSavedListNames();
   }
 
   // --- WIDGET BUILD METHODS ---
@@ -454,31 +639,34 @@ class _TodoListPageState extends State<TodoListPage> with WidgetsBindingObserver
   @override
   Widget build(BuildContext context) {
     return SafeArea(
-      child: Scaffold(
-        onDrawerChanged: (isOpened) {
-          if (isOpened) _loadSavedListNames();
-        },
-        appBar: _buildAppBar(),
-        drawer: _buildDrawer(),
-        body: Container(
-          decoration: const BoxDecoration(
-            image: DecorationImage(
-              image: AssetImage("assets/images/fundo.webp"),
-              fit: BoxFit.cover,
+      child: AbsorbPointer(
+        absorbing: !_canEdit,
+        child: Scaffold(
+          onDrawerChanged: (isOpened) {
+            if (isOpened) unawaited(_refreshSavedListNames());
+          },
+          appBar: _buildAppBar(),
+          drawer: _buildDrawer(),
+          body: Container(
+            decoration: const BoxDecoration(
+              image: DecorationImage(
+                image: AssetImage("assets/images/fundo.webp"),
+                fit: BoxFit.cover,
+              ),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                children: [
+                  _buildInputArea(),
+                  const SizedBox(height: 16),
+                  Expanded(child: _buildProductList()),
+                ],
+              ),
             ),
           ),
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              children: [
-                _buildInputArea(),
-                const SizedBox(height: 16),
-                Expanded(child: _buildProductList()),
-              ],
-            ),
-          ),
+          bottomNavigationBar: _buildTotalsAndActions(),
         ),
-        bottomNavigationBar: _buildTotalsAndActions(),
       ),
     );
   }
@@ -529,6 +717,22 @@ class _TodoListPageState extends State<TodoListPage> with WidgetsBindingObserver
             child: Text("Menu",
                 style: TextStyle(color: Colors.white, fontSize: 24)),
           ),
+          ListTile(
+            key: const ValueKey('fiscal_entry'),
+            leading: const Icon(Icons.receipt_long),
+            title: const Text('Leitura fiscal'),
+            onTap: () {
+              Navigator.of(context).pop();
+              // Prévia independente: não troca a lista ativa nem descarta edições.
+              // A fila existente mantém recepções .lsc ordenadas enquanto a rota está aberta.
+              unawaited(_runContextOperation(() async {
+                if (!mounted) return;
+                await Navigator.of(context).push<void>(MaterialPageRoute<void>(
+                  builder: (_) => const FiscalPreviewPage(),
+                ));
+              }));
+            },
+          ),
           ExpansionTile(
             title: const Text("Minhas Listas"),
             initiallyExpanded: true,
@@ -541,7 +745,10 @@ class _TodoListPageState extends State<TodoListPage> with WidgetsBindingObserver
                 onTap: () {
                   // Fecha o Drawer primeiro para depois mostrar o diálogo de criação
                   Navigator.of(context).pop();
-                  _confirmAndExecute(_showCreateEmptyListDialog);
+                  _confirmAndExecute(
+                    _showCreateEmptyListDialog,
+                    suppressDeferredOnPending: true,
+                  );
                 },
               ),
               ..._savedListNames
@@ -638,7 +845,7 @@ class _TodoListPageState extends State<TodoListPage> with WidgetsBindingObserver
           padding: const EdgeInsets.symmetric(horizontal: 20),
           child: const Icon(Icons.delete, color: Colors.white)),
       confirmDismiss: (direction) async {
-        return await showDialog<bool>(
+        final confirmed = await showDialog<bool>(
             context: context,
             builder: (dialogContext) => AlertDialog(
               title: const Text("Confirmar exclusão"),
@@ -655,15 +862,29 @@ class _TodoListPageState extends State<TodoListPage> with WidgetsBindingObserver
               ],
             )) ??
             false;
-      },
-      onDismissed: (direction) async {
-        await _listService.deleteList(listName);
-        if (_currentListName == listName) {
-          _clearAllProducts();
-        }
-        await _loadSavedListNames();
-        if (!mounted) return;
-        _showSnackBar('Lista "$listName" apagada');
+        if (!confirmed || !mounted) return false;
+        await _runContextOperation(() async {
+          try {
+            await _listService.deleteList(listName);
+            if (!mounted) return;
+            if (_currentListName == listName) {
+              _clearCurrentContext();
+              final activeSaved = await _persistCurrentSnapshot();
+              if (!activeSaved) {
+                await _refreshSavedListNames();
+                return;
+              }
+            }
+            await _refreshSavedListNames();
+            if (mounted) _showSnackBar('Lista "$listName" apagada');
+          } catch (_) {
+            await _refreshSavedListNames();
+            rethrow;
+          }
+        });
+        // A lista é retirada do Drawer pela leitura do índice persistido,
+        // não por uma animação de Dismissible antes da confirmação da escrita.
+        return false;
       },
       child: ListTile(
         title: Text(listName,
@@ -673,9 +894,11 @@ class _TodoListPageState extends State<TodoListPage> with WidgetsBindingObserver
                     : FontWeight.normal)),
         onTap: () {
           _confirmAndExecute(() async {
-            _products = await _listService.loadListByName(listName);
+            final products = await _listService.loadListByName(listName);
             if (!mounted) return;
             setState(() {
+              _products = products;
+              _editRevision++;
               _currentListName = listName;
               _hasUnsavedChanges = false; // A lista foi carregada, está "limpa"
             });
@@ -952,76 +1175,75 @@ class _TodoListPageState extends State<TodoListPage> with WidgetsBindingObserver
     }
   }
 
-  /// Lê o arquivo clicado pelo usuário e aciona o diálogo para salvar.
+  /// Recebe o arquivo, valida seu conteúdo e protege a lista anterior.
   Future<void> _processarArquivoImportado(String filePath) async {
-    // --- TRAVA DE SEGURANÇA ---
-    // Se o arquivo compartilhado não terminar com .lsc, ignora e não faz nada.
+    if (!mounted) return;
+    // Mantém o filtro de extensão do fluxo original.
     if (!filePath.toLowerCase().endsWith('.lsc')) {
       ReceiveSharingIntent.instance.reset();
       return;
     }
-
+    // Um mesmo caminho em espera ou em confirmação não cria outro diálogo.
+    // Depois de concluído/cancelado, uma nova recepção continua permitida.
+    if (!_pendingImportPaths.add(filePath)) return;
     try {
-      File file = File(filePath);
-      String jsonString = await file.readAsString();
-
-      List<dynamic> decodedData = json.decode(jsonString);
-      List<Product> importedProducts = decodedData.map((item) => Product.fromJson(item)).toList();
-
-      ReceiveSharingIntent.instance.reset();
-      _showNameForImportedListDialog(importedProducts);
-
-    } catch (e) {
-      _showSnackBar('Erro ao ler a lista. Arquivo pode estar corrompido.', isError: true);
-      print("Erro ao processar arquivo .lsc: $e");
+      // Enfileirar antes da leitura preserva a ordem de chegada. O executor
+      // aguarda a carga inicial e o autosave em curso e bloqueia edições.
+      await _runContextOperation(() async {
+        try {
+          late final List<Product> importedProducts;
+          try {
+            final jsonString = await File(filePath).readAsString();
+            if (!mounted) return;
+            final List<dynamic> decodedData = json.decode(jsonString);
+            importedProducts = decodedData.map((item) => Product.fromJson(item)).toList();
+            ReceiveSharingIntent.instance.reset();
+          } catch (_) {
+            if (mounted) {
+              _showSnackBar('Erro ao ler a lista. Arquivo pode estar corrompido.', isError: true);
+            }
+            return;
+          }
+          if (!mounted) return;
+          final proceed = await _confirmPendingChanges();
+          if (!mounted || !proceed) return;
+          // P05 ainda decide colisões de nome. Nenhuma escrita de importação
+          // ocorre antes das duas confirmações necessárias.
+          await _showNameForImportedListDialog(importedProducts);
+        } finally {
+          // Cancelar, falhar ou fechar um diálogo não deve disparar um
+          // salvamento diferido da lista que continua pendente. O próximo
+          // evento normal de autosave pode solicitar uma nova gravação.
+          if (mounted && _hasUnsavedChanges) _deferredAutoSave = false;
+        }
+      });
+    } finally {
+      _pendingImportPaths.remove(filePath);
     }
   }
 
   /// Diálogo auxiliar para salvar a lista recém-importada.
-  void _showNameForImportedListDialog(List<Product> importedProducts) {
-    final nameController = TextEditingController();
-    showDialog(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Lista Recebida com Sucesso!'),
-        content: TextField(
-          controller: nameController,
-          decoration: const InputDecoration(hintText: 'Dê um nome para salvar a lista'),
-          autofocus: true,
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(),
-            child: const Text('Cancelar'),
-          ),
-          ElevatedButton(
-            onPressed: () async {
-              final newName = nameController.text.trim();
-              if (newName.isNotEmpty) {
-                // Salva no banco de dados local
-                await _listService.saveListWithName(newName, importedProducts);
-
-                if (!mounted) return;
-                setState(() {
-                  _products = importedProducts;
-                  _currentListName = newName;
-                  _hasUnsavedChanges = false;
-                });
-
-                _sortProducts();
-                _filterProducts();
-                await _loadSavedListNames();
-
-                if (!mounted) return;
-                Navigator.of(dialogContext).pop();
-                _showSnackBar('Lista salva como "$newName"!');
-              }
-            },
-            child: const Text('Salvar'),
-          ),
-        ],
-      ),
+  Future<void> _showNameForImportedListDialog(List<Product> importedProducts) async {
+    final destination = await _askListDestination(
+      'Lista Recebida com Sucesso!', 'Dê um nome para salvar a lista', 'Salvar',
     );
+    if (!mounted || destination == null) return;
+    final newName = destination.name;
+    // P02: grava o mesmo snapshot na lista nomeada e na lista ativa,
+    // depois das confirmações P06/P05 e antes de trocar o contexto da tela.
+    await _listService.saveNamedAndCurrent(newName, importedProducts, destination: destination);
+    if (!mounted) return;
+    setState(() {
+      _products = importedProducts;
+      _currentListName = newName;
+      _editRevision++;
+      _hasUnsavedChanges = false;
+    });
+
+    _sortProducts();
+    _filterProducts();
+    await _refreshSavedListNames();
+    if (mounted) _showSnackBar('Lista salva como "$newName"!');
   }
 
   /// Gera um ficheiro CSV da lista atual e abre o menu de partilha.
