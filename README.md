@@ -40,7 +40,7 @@ Ambiente homologado: Flutter 3.47.5, Dart 3.13.4, Java 21, Gradle 8.14.7, AGP 8.
 ```sh
 git clone https://github.com/RodrigoCosta1983/app_todo_list.git
 cd app_todo_list
-git switch feature/conferencia-inteligente-compras
+git switch checkpoint/f2-publicacao
 flutter pub get --enforce-lockfile
 flutter analyze
 ```
